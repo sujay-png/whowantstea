@@ -28,6 +28,8 @@ function preview(state: TeaState, action: TeaAction): TeaState {
         ...state,
         people: state.people.map((p) => (p.id === action.id ? { ...p, choice: action.choice } : p)),
       };
+    case "release":
+      return { ...state, me: null };
     case "remove":
       return { ...state, people: state.people.filter((p) => p.id !== action.id) };
     case "close":
@@ -80,7 +82,8 @@ export function useTea() {
         const message = (e as Error).message;
         if (mine === version.current) {
           await refresh(); // undo the preview
-          if (action.type !== "join") setRejected(message);
+          // The add and login forms show their own errors.
+          if (action.type !== "add" && action.type !== "login") setRejected(message);
         }
         return message;
       }

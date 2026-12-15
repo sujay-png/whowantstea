@@ -5,6 +5,8 @@ export type Person = {
   name: string;
   /** null means they haven't answered yet today. */
   choice: Choice | null;
+  /** True once someone has picked this name on their phone or laptop. */
+  linked: boolean;
 };
 
 export type TeaState = {
@@ -13,12 +15,22 @@ export type TeaState = {
   /** True once someone has started making the tea. */
   closed: boolean;
   people: Person[];
+  /** Who is asking: their own id, and whether they are the admin. */
+  me: string | null;
+  admin: boolean;
 };
 
 export type TeaAction =
-  | { type: "join"; name: string }
-  | { type: "choose"; id: string; choice: Choice }
+  // Everyone
+  | { type: "claim"; id: string }
+  | { type: "release" }
+  | { type: "choose"; id: string; choice: Choice } // own id only, unless admin
+  | { type: "login"; password: string }
+  // Admin only
+  | { type: "logout" }
+  | { type: "add"; name: string }
   | { type: "remove"; id: string }
+  | { type: "unlink"; id: string }
   | { type: "close" }
   | { type: "reopen" }
   | { type: "reset" };

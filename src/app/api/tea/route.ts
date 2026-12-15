@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { StoreNotConfiguredError } from "@/features/tea/repository/store";
+import { NotAllowedError } from "@/features/tea/services/session";
 import { applyAction, getTea, TeaError } from "@/features/tea/services/tea-service";
 import type { TeaAction, TeaState } from "@/features/tea/types";
 
@@ -8,6 +9,7 @@ async function respond(work: () => Promise<TeaState>) {
     return Response.json(await work(), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof TeaError) return Response.json({ error: error.message }, { status: 400 });
+    if (error instanceof NotAllowedError) return Response.json({ error: error.message }, { status: 403 });
     if (error instanceof StoreNotConfiguredError) {
       return Response.json(
         { error: "Connect an Upstash Redis database in Vercel's Storage tab, then redeploy." },

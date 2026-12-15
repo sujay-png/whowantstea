@@ -5,18 +5,20 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import type { Choice, Person } from "../types";
 import { TeaPicker } from "./tea-picker";
 
-/** Answer for someone who isn't at their phone. */
+/** Admin only: answer for someone, free up their name, or remove them. */
 export function PersonDialog({
   person,
   closed,
   onClose,
   onChoose,
+  onUnlink,
   onRemove,
 }: {
   person: Person | null;
   closed: boolean;
   onClose: () => void;
   onChoose: (person: Person, choice: Choice) => void;
+  onUnlink: (person: Person) => void;
   onRemove: (person: Person) => void;
 }) {
   return (
@@ -30,7 +32,12 @@ export function PersonDialog({
           <div className="mt-5">
             <TeaPicker compact value={person.choice} disabled={closed} onChoose={(c) => onChoose(person, c)} />
           </div>
-          <Button variant="destructive" className="mt-3 w-full" onClick={() => onRemove(person)}>
+          {person.linked && (
+            <Button variant="ghost" className="mt-3 w-full" onClick={() => onUnlink(person)}>
+              Let {person.name} use a new device
+            </Button>
+          )}
+          <Button variant="destructive" className="mt-1 w-full" onClick={() => onRemove(person)}>
             Remove {person.name} from the list
           </Button>
         </DialogContent>

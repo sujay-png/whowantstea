@@ -7,20 +7,25 @@ One permanent link for the office tea round. Everyone taps milk, lime or none; t
     npm install
     npm run dev
 
-Open http://localhost:3000. No setup needed: without a database, answers are kept in memory until you stop the server.
+Open http://localhost:3000. Put `ADMIN_PASSWORD=anything` in a file called `.env.local` to use admin. Without a database, answers are kept in memory until you stop the server.
 
 ## Put it on Vercel
 
 1. Push this folder to a GitHub repo and import it at vercel.com/new (or run `npx vercel`).
 2. In the Vercel project, open **Storage**, add **Upstash Redis** and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
-3. **Redeploy** once so the app picks them up.
-4. Post the link in your WhatsApp group and pin it.
+3. In **Settings > Environment Variables**, add `ADMIN_PASSWORD` with a password only you know.
+4. **Redeploy** once so the app picks them up.
+5. Open the site, tap **Admin** at the bottom, sign in and add everyone's names.
+6. Post the link in your WhatsApp group and pin it.
 
 To use the same database on your computer, run `npx vercel env pull .env.local`.
 
 ## Good to know
 
-- Anyone with the link can answer, answer for someone else, or start a new round. There is no login.
+- Only the admin can add or remove people, answer for someone, close orders or start a new round.
+- Everyone else taps their name once. That name then belongs to their device, so nobody else can use it.
+- New phone or cleared browser? As admin, tap their glass and choose "Let them use a new device".
+- Changing `ADMIN_PASSWORD` and redeploying signs every admin out.
 - "Start making tea" stops further changes. "Reopen orders" undoes it.
 - "Start a new round" is for a second tea on the same day.
 

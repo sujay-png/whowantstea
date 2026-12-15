@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { NameForm } from "../addform/name-form";
-import { setMyId, useMyId } from "../hooks/use-my-id";
+import { AddPersonForm } from "../addform/add-person-form";
 import { useTea } from "../hooks/use-tea";
 import { longDate } from "../lib/format";
 import type { Choice } from "../types";
+import { AdminAccess } from "./admin-access";
+import { NamePicker } from "./name-picker";
 import { PersonDialog } from "./person-dialog";
 import { RoundActions } from "./round-actions";
 import { TeaGlass } from "./tea-glass";
@@ -27,7 +28,6 @@ function headline(name: string, choice: Choice | null, closed: boolean) {
 
 export function TeaPoll() {
   const { state, error, act } = useTea();
-  const myId = useMyId();
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   if (!state) {
@@ -41,7 +41,7 @@ export function TeaPoll() {
     );
   }
 
-  const me = state.people.find((p) => p.id === myId) ?? null;
+  const me = state.people.find((p) => p.id === state.me) ?? null;
   const picked = state.people.find((p) => p.id === pickedId) ?? null;
 
   return (
@@ -49,7 +49,7 @@ export function TeaPoll() {
       <header className="flex min-h-11 items-center justify-between gap-4 text-lg font-semibold">
         <p>{longDate(state.date)}</p>
         {me && (
-          <Button variant="ghost" size="sm" className="-mr-4" onClick={() => setMyId(null)}>
+          <Button variant="ghost" size="sm" className="-mr-4" onClick={() => void act({ type: "release" })}>
             Not {me.name}?
           </Button>
         )}
@@ -58,7 +58,7 @@ export function TeaPoll() {
       <div className="mt-5 grid gap-8 lg:mt-10 lg:grid-cols-2 lg:gap-14">
         <div>
           <h1 className="display mb-5 text-[2.75rem] break-words sm:mb-7 sm:text-6xl">
-            {me ? headline(me.name, me.choice, state.closed) : "Who's having tea?"}
+            {me ? headline(me.name, me.choice, state.closed) : "Tap your name"}
           </h1>
           {me ? (
             <TeaPicker
@@ -67,7 +67,7 @@ export function TeaPoll() {
               onChoose={(choice) => void act({ type: "choose", id: me.id, choice })}
             />
           ) : (
-            <NameForm people={state.people} act={act} onDone={setMyId} />
+            <NamePicker people={state.people} onPick={(id) => void act({ type: "claim", id })} />
           )}
           {error && (
             <p role="alert" className="mt-4 rounded-2xl bg-card px-5 py-3 font-medium text-destructive">
@@ -77,17 +77,30 @@ export function TeaPoll() {
         </div>
 
         <div>
-          <TeaTray state={state} onPick={(p) => setPickedId(p.id)} />
-          <RoundActions state={state} act={(action) => void act(action)} />
+          <TeaTray state={state} onPick={state.admin ? (p) => setPickedId(p.id) : undefined} />
+          {state.admin && (
+            <>
+              <RoundActions state={state} act={(action) => void act(action)} />
+              <AddPersonForm act={act} />
+            </>
+          )}
         </div>
       </div>
 
+      <footer className="mt-10 flex justify-center">
+        <AdminAccess admin={state.admin} act={act} />
+      </footer>
+
       <PersonDialog
-        person={picked}
+        person={state.admin ? picked : null}
         closed={state.closed}
         onClose={() => setPickedId(null)}
         onChoose={(person, choice) => {
           void act({ type: "choose", id: person.id, choice });
+          setPickedId(null);
+        }}
+        onUnlink={(person) => {
+          void act({ type: "unlink", id: person.id });
           setPickedId(null);
         }}
         onRemove={(person) => {

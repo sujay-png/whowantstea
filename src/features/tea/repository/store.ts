@@ -8,7 +8,9 @@ import "server-only";
 type Command =
   | ["HGETALL", string]
   | ["HSET", string, string, string]
+  | ["HSETNX", string, string, string]
   | ["HDEL", string, string]
+  | ["INCR", string]
   | ["EXPIRE", string, number]
   | ["DEL", string];
 
@@ -27,6 +29,15 @@ function runInMemory([name, key, field, value]: Command): unknown {
     case "HSET":
       if (!memory.has(key)) memory.set(key, new Map());
       return memory.get(key)!.set(String(field), String(value));
+    case "HSETNX":
+      if (memory.get(key)?.has(String(field))) return 0;
+      runInMemory(["HSET", key, String(field), String(value)]);
+      return 1;
+    case "INCR": {
+      const next = Number(memory.get(key)?.get("n") ?? 0) + 1;
+      runInMemory(["HSET", key, "n", String(next)]);
+      return next;
+    }
     case "HDEL":
       return memory.get(key)?.delete(String(field));
     case "DEL":
