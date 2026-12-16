@@ -8,7 +8,9 @@ import { CHOICE_LABEL, longDate } from "../lib/format";
 import type { Choice } from "../types";
 import { AdminAccess } from "./admin-access";
 import { NamePicker } from "./name-picker";
+import { MyDrinkDialog } from "./my-drink-dialog";
 import { PersonDialog } from "./person-dialog";
+import { RemovePeople } from "./remove-people";
 import { RoundActions } from "./round-actions";
 import { TeaGlass } from "./tea-glass";
 import { TeaPicker } from "./tea-picker";
@@ -41,6 +43,39 @@ export function TeaPoll() {
 
   const me = state.people.find((p) => p.id === state.me) ?? null;
   const picked = state.people.find((p) => p.id === pickedId) ?? null;
+
+  if (!state.admin) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pt-6 pb-6 sm:px-8 sm:pt-10">
+        <h1 className="mb-4 text-center text-lg font-semibold">{longDate(state.date)}</h1>
+        {error && (
+          <p role="alert" className="mb-4 rounded-2xl bg-card px-5 py-3 font-medium text-destructive">
+            {error}
+          </p>
+        )}
+        <TeaTray state={state} onPick={(p) => setPickedId(p.id)} />
+        <footer className="mt-auto flex justify-center pt-8">
+          <AdminAccess admin={false} act={act} />
+        </footer>
+        <MyDrinkDialog
+          person={picked}
+          mine={me !== null}
+          closed={state.closed}
+          onClose={() => setPickedId(null)}
+          onChoose={async (person, choice) => {
+            setPickedId(null);
+            // The first choice also ties this name to this device.
+            const problem = me ? null : await act({ type: "claim", id: person.id });
+            if (!problem) await act({ type: "choose", id: person.id, choice });
+          }}
+          onRelease={() => {
+            setPickedId(null);
+            void act({ type: "release" });
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pt-5 pb-10 sm:px-8 sm:pt-8 lg:pb-16">
@@ -75,22 +110,22 @@ export function TeaPoll() {
         </div>
 
         <div>
-          <TeaTray state={state} onPick={state.admin ? (p) => setPickedId(p.id) : undefined} />
-          {state.admin && (
-            <>
-              <RoundActions state={state} act={(action) => void act(action)} />
-              <AddPersonForm act={act} />
-            </>
-          )}
+          <TeaTray state={state} onPick={(p) => setPickedId(p.id)} />
+          <RoundActions state={state} act={(action) => void act(action)} />
+          <AddPersonForm act={act} />
+          <RemovePeople
+            people={state.people}
+            onRemove={(person) => void act({ type: "remove", id: person.id })}
+          />
         </div>
       </div>
 
       <footer className="mt-10 flex justify-center">
-        <AdminAccess admin={state.admin} act={act} />
+        <AdminAccess admin act={act} />
       </footer>
 
       <PersonDialog
-        person={state.admin ? picked : null}
+        person={picked}
         closed={state.closed}
         onClose={() => setPickedId(null)}
         onChoose={(person, choice) => {

@@ -38,7 +38,7 @@ export function PersonDialog({
             </Button>
           )}
           <Button variant="destructive" className="mt-1 w-full" onClick={() => onRemove(person)}>
-            Remove {person.name} from the list
+            Delete {person.name}
           </Button>
         </DialogContent>
       )}

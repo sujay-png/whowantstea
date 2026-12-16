@@ -23,7 +23,7 @@ To use the same database on your computer, run `npx vercel env pull .env.local`.
 ## Good to know
 
 - Only the admin can add or remove people, answer for someone, close orders or start a new round.
-- Everyone else taps their name once. That name then belongs to their device, so nobody else can use it.
+- Everyone else sees only the tray. They tap the glass with their name and choose. That name then belongs to their device, so nobody else can use it.
 - New phone or cleared browser? As admin, tap their glass and choose "Let them use a new device".
 - Changing `ADMIN_PASSWORD` and redeploying signs every admin out.
 - "Start making drinks" stops further changes. "Reopen orders" undoes it.

@@ -19,6 +19,8 @@ function today() {
   // en-CA formats as YYYY-MM-DD.
   return new Intl.DateTimeFormat("en-CA", { timeZone: OFFICE_TIME_ZONE }).format(new Date());
 }
+/** "navaneeth" -> "Navaneeth", however the admin typed it. */
+const tidyName = (name: string) => name.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
 const dayKey = () => `tea:day:${today()}`;
 
 export async function getTea(): Promise<TeaState> {
@@ -41,7 +43,7 @@ export async function getTea(): Promise<TeaState> {
     people: [...people]
       .map(([id, name]) => ({
         id,
-        name,
+        name: tidyName(name),
         choice: (day.get(vote(id)) as Choice | undefined) ?? null,
         linked: devices.has(id),
       }))
