@@ -50,7 +50,7 @@ export function AdminAccess({
       <Dialog open={open} onOpenChange={change}>
         <DialogContent>
           <DialogTitle>Admin sign in</DialogTitle>
-          <DialogDescription>For the person who runs the tea round.</DialogDescription>
+          <DialogDescription>For the person who runs the round.</DialogDescription>
           <form onSubmit={submit} className="mt-5">
             <label htmlFor="password" className="mb-2 block text-lg font-semibold">
               Password

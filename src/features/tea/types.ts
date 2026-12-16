@@ -1,4 +1,5 @@
-export type Choice = "milk" | "lime" | "none";
+export type Drink = "milk" | "lime" | "black" | "coffee";
+export type Choice = Drink | "none";
 
 export type Person = {
   id: string;
@@ -12,7 +13,7 @@ export type Person = {
 export type TeaState = {
   /** Office-local date, YYYY-MM-DD. A new date is a fresh poll. */
   date: string;
-  /** True once someone has started making the tea. */
+  /** True once someone has started making the drinks. */
   closed: boolean;
   people: Person[];
   /** Who is asking: their own id, and whether they are the admin. */

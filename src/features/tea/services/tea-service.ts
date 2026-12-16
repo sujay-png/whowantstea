@@ -1,4 +1,5 @@
 import "server-only";
+import { DRINKS } from "../lib/format";
 import { MAX_NAME_LENGTH, MAX_PEOPLE, OFFICE_TIME_ZONE } from "../lib/config";
 import { run, toMap } from "../repository/store";
 import type { Choice, TeaAction, TeaState } from "../types";
@@ -11,7 +12,7 @@ const PEOPLE = "tea:people"; // id -> name, kept forever
 const DEVICES = "tea:devices"; // id -> secret held by the one device using that name
 const CLOSED = "closed";
 const vote = (id: string) => `vote:${id}`;
-const CHOICES: Choice[] = ["milk", "lime", "none"];
+const CHOICES: Choice[] = [...DRINKS, "none"];
 const WEEK = 7 * 24 * 60 * 60;
 
 function today() {
@@ -98,12 +99,12 @@ export async function applyAction(action: TeaAction): Promise<TeaState> {
       break;
     }
     case "choose": {
-      if (!state.admin && action.id !== state.me) throw new NotAllowedError("You can only choose your own tea.");
-      if (!CHOICES.includes(action.choice)) throw new TeaError("Pick milk tea, lime tea or no tea.");
+      if (!state.admin && action.id !== state.me) throw new NotAllowedError("You can only choose your own drink.");
+      if (!CHOICES.includes(action.choice)) throw new TeaError("Pick a drink from the list.");
       if (!state.people.some((p) => p.id === action.id)) {
         throw new TeaError("That name is no longer on the list.");
       }
-      if (state.closed) throw new TeaError("Tea is already being made, so orders are closed.");
+      if (state.closed) throw new TeaError("Drinks are already being made, so orders are closed.");
       await run([
         ["HSET", day, vote(action.id), action.choice],
         ["EXPIRE", day, WEEK],

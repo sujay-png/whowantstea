@@ -17,7 +17,7 @@ async function respond(work: () => Promise<TeaState>) {
       );
     }
     console.error(error);
-    return Response.json({ error: "Couldn't reach the tea list. Try again." }, { status: 500 });
+    return Response.json({ error: "Couldn't reach the list. Try again." }, { status: 500 });
   }
 }
 

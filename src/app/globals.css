@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Painted stall-wall blue, a steel tray, and the two teas. */
+/* Painted stall-wall blue, a steel tray, and the four drinks. */
 :root {
   --background: #a5d8e1;
   --foreground: #12343b;
@@ -19,6 +19,10 @@
   --milk-foreground: #fdeedd;
   --lime: #d8e64a;
   --lime-foreground: #12343b;
+  --black: #f6b32f;
+  --black-foreground: #12343b;
+  --coffee: #c5371f;
+  --coffee-foreground: #fff3ea;
 }
 
 @theme inline {
@@ -39,6 +43,10 @@
   --color-milk-foreground: var(--milk-foreground);
   --color-lime: var(--lime);
   --color-lime-foreground: var(--lime-foreground);
+  --color-black-tea: var(--black);
+  --color-black-tea-foreground: var(--black-foreground);
+  --color-coffee: var(--coffee);
+  --color-coffee-foreground: var(--coffee-foreground);
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;
 }
 

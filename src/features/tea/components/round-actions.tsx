@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { orderSummary, whatsappLink } from "../lib/format";
 import type { TeaAction, TeaState } from "../types";
 
-/** What the person making the tea needs: ask, start, announce, start over. */
+/** What the person making the drinks needs: ask, start, announce, start over. */
 export function RoundActions({ state, act }: { state: TeaState; act: (action: TeaAction) => void }) {
   const [confirming, setConfirming] = useState(false);
   const order = orderSummary(state.people);
@@ -15,8 +15,8 @@ export function RoundActions({ state, act }: { state: TeaState; act: (action: Te
 
   function share() {
     const text = state.closed
-      ? `Tea is ready! ${order ? `${order}. ` : ""}Come and get it ☕`
-      : `Tea time ☕ Milk, lime or none? Tap here: ${window.location.origin}`;
+      ? `It's ready! ${order ? `${order}. ` : ""}Come and get it ☕`
+      : `Tea time ☕ Milk tea, lime tea, black tea or coffee? Tap here: ${window.location.origin}`;
     window.open(whatsappLink(text), "_blank", "noopener");
   }
 
@@ -40,7 +40,7 @@ export function RoundActions({ state, act }: { state: TeaState; act: (action: Te
               Ask on WhatsApp
             </Button>
             <Button variant="outline" className="sm:flex-1" disabled={!order} onClick={() => act({ type: "close" })}>
-              Start making tea
+              Start making drinks
             </Button>
           </>
         )}

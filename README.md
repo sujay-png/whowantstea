@@ -1,6 +1,6 @@
 # Chai time
 
-One permanent link for the office tea round. Everyone taps milk, lime or none; the tray fills up live. It clears itself every midnight (India time), so there is no poll to create.
+One permanent link for the office tea round. Everyone taps milk tea, lime tea, black tea, coffee or nothing; the tray fills up live. It clears itself every midnight (India time), so there is no poll to create.
 
 ## Run it on your computer
 
@@ -26,12 +26,12 @@ To use the same database on your computer, run `npx vercel env pull .env.local`.
 - Everyone else taps their name once. That name then belongs to their device, so nobody else can use it.
 - New phone or cleared browser? As admin, tap their glass and choose "Let them use a new device".
 - Changing `ADMIN_PASSWORD` and redeploying signs every admin out.
-- "Start making tea" stops further changes. "Reopen orders" undoes it.
-- "Start a new round" is for a second tea on the same day.
+- "Start making drinks" stops further changes. "Reopen orders" undoes it.
+- "Start a new round" is for a second round on the same day.
 
 ## Where to change things
 
 - Time zone and limits: `src/features/tea/lib/config.ts`
 - Colours: top of `src/app/globals.css`
-- Tea names: `src/features/tea/lib/format.ts`
+- Drink names and order: `src/features/tea/lib/format.ts`
 - Rules (who can do what, when): `src/features/tea/services/tea-service.ts`

@@ -25,9 +25,9 @@ export function PersonDialog({
     <Dialog open={person !== null} onOpenChange={(open) => !open && onClose()}>
       {person && (
         <DialogContent>
-          <DialogTitle className="break-words">Tea for {person.name}</DialogTitle>
+          <DialogTitle className="break-words">A drink for {person.name}</DialogTitle>
           <DialogDescription>
-            {closed ? "Tea is being made. Reopen orders to change this." : "You can answer for them."}
+            {closed ? "Drinks are being made. Reopen orders to change this." : "You can answer for them."}
           </DialogDescription>
           <div className="mt-5">
             <TeaPicker compact value={person.choice} disabled={closed} onChoose={(c) => onChoose(person, c)} />

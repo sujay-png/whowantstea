@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AddPersonForm } from "../addform/add-person-form";
 import { useTea } from "../hooks/use-tea";
-import { longDate } from "../lib/format";
+import { CHOICE_LABEL, longDate } from "../lib/format";
 import type { Choice } from "../types";
 import { AdminAccess } from "./admin-access";
 import { NamePicker } from "./name-picker";
@@ -16,14 +16,12 @@ import { TeaTray } from "./tea-tray";
 
 function headline(name: string, choice: Choice | null, closed: boolean) {
   if (closed) {
-    if (choice === "milk") return `Your milk tea is on its way, ${name}`;
-    if (choice === "lime") return `Your lime tea is on its way, ${name}`;
-    return "Tea is being made";
+    if (choice === null || choice === "none") return "Drinks are being made";
+    return `Your ${CHOICE_LABEL[choice].toLowerCase()} is on its way, ${name}`;
   }
-  if (choice === "milk") return `Milk tea for ${name}`;
-  if (choice === "lime") return `Lime tea for ${name}`;
-  if (choice === "none") return `No tea for ${name} today`;
-  return `Tea, ${name}?`;
+  if (choice === null) return `Tea or coffee, ${name}?`;
+  if (choice === "none") return `Nothing for ${name} today`;
+  return `${CHOICE_LABEL[choice]} for ${name}`;
 }
 
 export function TeaPoll() {

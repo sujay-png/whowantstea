@@ -1,17 +1,18 @@
 "use client";
 
-import { CHOICE_LABEL, countTeas } from "../lib/format";
+import { CHOICE_LABEL, countChoice, DRINKS, SHORT_LABEL } from "../lib/format";
 import type { Person, TeaState } from "../types";
 import { TeaGlass } from "./tea-glass";
 
-const ORDER = { milk: 0, lime: 1, none: 3 } as const;
-const rank = (p: Person) => (p.choice ? ORDER[p.choice] : 2);
+/** Drinks in menu order, then people still to answer. */
+const rank = ({ choice }: Person) =>
+  choice === null || choice === "none" ? DRINKS.length : DRINKS.indexOf(choice);
 
 function Count({ value, label }: { value: number; label: string }) {
   return (
-    <p className="flex items-baseline gap-2">
-      <span className="display text-7xl tabular-nums sm:text-8xl">{value}</span>
-      <span className="text-xl font-semibold">{label}</span>
+    <p className="flex flex-col">
+      <span className="display text-6xl tabular-nums sm:text-8xl">{value}</span>
+      <span className="text-lg leading-tight font-semibold">{label}</span>
     </p>
   );
 }
@@ -29,15 +30,16 @@ function Glass({ person }: { person: Person }) {
 
 /** Everyone can see the tray. Only the admin gets onPick, which makes it tappable. */
 export function TeaTray({ state, onPick }: { state: TeaState; onPick?: (person: Person) => void }) {
-  const { milk, lime, waiting } = countTeas(state.people);
+  const waiting = countChoice(state.people, null);
   const onTray = state.people.filter((p) => p.choice !== "none").sort((a, b) => rank(a) - rank(b));
   const skipping = state.people.filter((p) => p.choice === "none");
 
   return (
     <section aria-label="Today's order" className="tray px-6 pt-7 pb-7 sm:px-8 sm:pt-8 sm:pb-9">
-      <div className="flex items-baseline gap-8" aria-live="polite">
-        <Count value={milk} label="milk" />
-        <Count value={lime} label="lime" />
+      <div className="grid grid-cols-4 gap-2" aria-live="polite">
+        {DRINKS.map((drink) => (
+          <Count key={drink} value={countChoice(state.people, drink)} label={SHORT_LABEL[drink]} />
+        ))}
       </div>
 
       {state.people.length === 0 ? (
@@ -46,7 +48,7 @@ export function TeaTray({ state, onPick }: { state: TeaState; onPick?: (person: 
         </p>
       ) : (
         <>
-          <p className="mt-1 text-lg">
+          <p className="mt-4 text-lg">
             {waiting === 0
               ? "Everyone has answered."
               : state.closed
@@ -76,7 +78,7 @@ export function TeaTray({ state, onPick }: { state: TeaState; onPick?: (person: 
           </ul>
           {skipping.length > 0 && (
             <div className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-0">
-              <span className="mr-1">No tea for</span>
+              <span className="mr-1">Nothing for</span>
               {onPick ? (
                 skipping.map((p) => (
                   <button
