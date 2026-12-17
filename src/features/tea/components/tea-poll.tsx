@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { PageFooter } from "@/components/layout/page-footer";
 import { Button } from "@/components/ui/button";
 import { AddPersonForm } from "../addform/add-person-form";
 import { useTea } from "../hooks/use-tea";
 import { CHOICE_LABEL, longDate } from "../lib/format";
 import type { Choice } from "../types";
-import { AdminAccess } from "./admin-access";
 import { NamePicker } from "./name-picker";
 import { MyDrinkDialog } from "./my-drink-dialog";
 import { PersonDialog } from "./person-dialog";
@@ -27,7 +27,7 @@ function headline(name: string, choice: Choice | null, closed: boolean) {
 }
 
 export function TeaPoll() {
-  const { state, error, act } = useTea();
+  const { state, error, act, refresh } = useTea();
   const [pickedId, setPickedId] = useState<string | null>(null);
 
   if (!state) {
@@ -54,9 +54,7 @@ export function TeaPoll() {
           </p>
         )}
         <TeaTray state={state} onPick={(p) => setPickedId(p.id)} />
-        <footer className="mt-auto flex justify-center pt-8">
-          <AdminAccess admin={false} act={act} />
-        </footer>
+        <PageFooter admin={false} onAdminChange={refresh} className="mt-auto pt-8" />
         <MyDrinkDialog
           person={picked}
           mine={me !== null}
@@ -120,9 +118,7 @@ export function TeaPoll() {
         </div>
       </div>
 
-      <footer className="mt-10 flex justify-center">
-        <AdminAccess admin act={act} />
-      </footer>
+      <PageFooter admin onAdminChange={refresh} className="mt-10" />
 
       <PersonDialog
         person={picked}

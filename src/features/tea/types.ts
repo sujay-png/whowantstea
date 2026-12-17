@@ -26,9 +26,7 @@ export type TeaAction =
   | { type: "claim"; id: string }
   | { type: "release" }
   | { type: "choose"; id: string; choice: Choice } // own id only, unless admin
-  | { type: "login"; password: string }
   // Admin only
-  | { type: "logout" }
   | { type: "add"; name: string }
   | { type: "remove"; id: string }
   | { type: "unlink"; id: string }

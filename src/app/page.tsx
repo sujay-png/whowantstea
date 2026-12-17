@@ -1,5 +1,5 @@
-import { TeaPoll } from "@/features/tea/components/tea-poll";
+import { AppList } from "@/features/home/components/app-list";
 
 export default function Page() {
-  return <TeaPoll />;
+  return <AppList />;
 }

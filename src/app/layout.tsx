@@ -3,10 +3,10 @@ import "@fontsource-variable/anek-latin/wdth.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Chai time",
-  description: "Milk tea, lime tea, black tea or coffee? Tap yours for today.",
+  title: "Office apps",
+  description: "Tea orders and trip expenses for the office.",
   robots: { index: false, follow: false },
-  appleWebApp: { title: "Chai time" },
+  appleWebApp: { title: "Office apps" },
 };
 
 export const viewport: Viewport = { themeColor: "#a5d8e1" };

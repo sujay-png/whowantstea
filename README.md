@@ -1,6 +1,9 @@
-# Chai time
+# Office apps
 
-One permanent link for the office tea round. Everyone taps milk tea, lime tea, black tea, coffee or nothing; the tray fills up live. It clears itself every midnight (India time), so there is no poll to create.
+Small apps for the office, on one link.
+
+- **Chai time** (`/tea`): everyone taps their glass and chooses milk tea, lime tea, black tea, coffee or nothing. It clears itself every midnight (India time).
+- **Trip split** (`/split`): add what each person paid on a trip, shared by everyone or only some people. At the end it shows who pays whom.
 
 ## Run it on your computer
 
@@ -20,7 +23,7 @@ Open http://localhost:3000. Put `ADMIN_PASSWORD=anything` in a file called `.env
 
 To use the same database on your computer, run `npx vercel env pull .env.local`.
 
-## Good to know
+## Chai time
 
 - Only the admin can add or remove people, answer for someone, close orders or start a new round.
 - Everyone else sees only the tray. They tap the glass with their name and choose. That name then belongs to their device, so nobody else can use it.
@@ -29,8 +32,17 @@ To use the same database on your computer, run `npx vercel env pull .env.local`.
 - "Start making drinks" stops further changes. "Reopen orders" undoes it.
 - "Start a new round" is for a second round on the same day.
 
+## Trip split
+
+- Only the admin can start trips, add people and add or change expenses. Everyone else can look.
+- Anyone with the site link can see the trips, so don't put private costs in them.
+- For one bill with different parts (food, drinks), add each part as its own expense.
+- Shares are exact to the paisa. The final "who pays whom" amounts are to the nearest rupee.
+
 ## Where to change things
 
+- List of apps: `src/features/home/components/app-list.tsx`
+- Trip maths: `src/features/split/lib/money.ts`
 - Time zone and limits: `src/features/tea/lib/config.ts`
 - Colours: top of `src/app/globals.css`
 - Drink names and order: `src/features/tea/lib/format.ts`

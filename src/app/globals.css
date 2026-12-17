@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Painted stall-wall blue, a steel tray, and the four drinks. */
+/* Painted stall-wall blue, a steel tray, and the four drinks. Green hills for trips. */
 :root {
   --background: #a5d8e1;
   --foreground: #12343b;
@@ -21,6 +21,11 @@
   --lime-foreground: #12343b;
   --black: #f6b32f;
   --black-foreground: #12343b;
+  --hill: #1d5138;
+  --hill-mid: #3c8048;
+  --hill-light: #86b85c;
+  --hill-foreground: #f2faee;
+  --paper: #f1f7f0;
   --coffee: #c5371f;
   --coffee-foreground: #fff3ea;
 }
@@ -45,6 +50,11 @@
   --color-lime-foreground: var(--lime-foreground);
   --color-black-tea: var(--black);
   --color-black-tea-foreground: var(--black-foreground);
+  --color-hill: var(--hill);
+  --color-hill-mid: var(--hill-mid);
+  --color-hill-light: var(--hill-light);
+  --color-hill-foreground: var(--hill-foreground);
+  --color-paper: var(--paper);
   --color-coffee: var(--coffee);
   --color-coffee-foreground: var(--coffee-foreground);
   --font-sans: "Anek Latin Variable", system-ui, sans-serif;

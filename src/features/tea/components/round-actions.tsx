@@ -16,7 +16,7 @@ export function RoundActions({ state, act }: { state: TeaState; act: (action: Te
   function share() {
     const text = state.closed
       ? `It's ready! ${order ? `${order}. ` : ""}Come and get it ☕`
-      : `Tea time ☕ Milk tea, lime tea, black tea or coffee? Tap here: ${window.location.origin}`;
+      : `Tea time ☕ Milk tea, lime tea, black tea or coffee? Tap here: ${window.location.origin}/tea`;
     window.open(whatsappLink(text), "_blank", "noopener");
   }
 

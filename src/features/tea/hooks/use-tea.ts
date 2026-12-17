@@ -82,8 +82,8 @@ export function useTea() {
         const message = (e as Error).message;
         if (mine === version.current) {
           await refresh(); // undo the preview
-          // The add and login forms show their own errors.
-          if (action.type !== "add" && action.type !== "login") setRejected(message);
+          // The add form shows its own errors.
+          if (action.type !== "add") setRejected(message);
         }
         return message;
       }
@@ -118,5 +118,5 @@ export function useTea() {
     };
   }, [refresh]);
 
-  return { state, error: rejected ?? offline, act };
+  return { state, error: rejected ?? offline, act, refresh };
 }

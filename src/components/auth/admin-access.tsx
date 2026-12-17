@@ -4,15 +4,20 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { TeaAction } from "../types";
+import { callApi } from "@/lib/use-live";
 
-export function AdminAccess({
-  admin,
-  act,
-}: {
-  admin: boolean;
-  act: (action: TeaAction) => Promise<string | null>;
-}) {
+/** Resolves to an error message, or null when it worked. */
+async function send(method: "POST" | "DELETE", body?: { password: string }) {
+  try {
+    await callApi("/api/admin", { method, body });
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/** One sign-in works for every app. */
+export function AdminAccess({ admin, onChange }: { admin: boolean; onChange: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +25,7 @@ export function AdminAccess({
 
   if (admin) {
     return (
-      <Button variant="ghost" size="sm" onClick={() => void act({ type: "logout" })}>
+      <Button variant="ghost" size="sm" onClick={() => void send("DELETE").then(onChange)}>
         Sign out of admin
       </Button>
     );
@@ -36,7 +41,8 @@ export function AdminAccess({
     event.preventDefault();
     if (saving) return;
     setSaving(true);
-    const problem = await act({ type: "login", password });
+    const problem = await send("POST", { password });
+    if (!problem) await onChange();
     setSaving(false);
     if (problem) setError(problem);
     else change(false);
@@ -50,7 +56,7 @@ export function AdminAccess({
       <Dialog open={open} onOpenChange={change}>
         <DialogContent>
           <DialogTitle>Admin sign in</DialogTitle>
-          <DialogDescription>For the person who runs the round.</DialogDescription>
+          <DialogDescription>For the person who looks after these apps.</DialogDescription>
           <form onSubmit={submit} className="mt-5">
             <label htmlFor="password" className="mb-2 block text-lg font-semibold">
               Password
