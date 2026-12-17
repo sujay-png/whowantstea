@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { nameIn } from "../lib/format";
+import { longDay, nameIn } from "../lib/format";
 import { rupees, sharesOf } from "../lib/money";
 import type { Expense, Trip } from "../types";
 
@@ -20,7 +20,7 @@ export function ExpenseDetails({
         <DialogContent>
           <DialogTitle className="break-words">{expense.title}</DialogTitle>
           <DialogDescription>
-            {name(expense.paidBy)} paid {rupees(expense.amount)}. Each share:
+            {name(expense.paidBy)} paid {rupees(expense.amount)} on {longDay(expense.day)}. Each share:
           </DialogDescription>
           <ul className="mt-4 divide-y divide-primary/15">
             {[...sharesOf(expense)].map(([id, share]) => (

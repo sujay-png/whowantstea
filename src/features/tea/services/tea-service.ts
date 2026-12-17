@@ -139,3 +139,9 @@ export async function getOfficeNames(): Promise<string[]> {
   const [people] = await run([["HGETALL", PEOPLE]]);
   return [...toMap(people).values()].map(tidyName).sort((a, b) => a.localeCompare(b));
 }
+
+/** The name this device picked in Chai time, so other apps can say "you". */
+export async function getMyName(): Promise<string | null> {
+  const { me, people } = await getTea();
+  return people.find((p) => p.id === me)?.name ?? null;
+}

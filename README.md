@@ -37,11 +37,15 @@ To use the same database on your computer, run `npx vercel env pull .env.local`.
 - Only the admin can start trips, add people and add or change expenses. Everyone else can look.
 - Anyone with the site link can see the trips, so don't put private costs in them.
 - For one bill with different parts (food, drinks), add each part as its own expense.
+- People who pay a different amount can have it typed in. The others share what is left.
+- "Add an advance or money given" is for money handed over outside of expenses.
+- **Summary** has everything on one page. Send it on WhatsApp, save it as a PDF, or open it in Excel.
 - Shares are exact to the paisa. The final "who pays whom" amounts are to the nearest rupee.
 
 ## Where to change things
 
 - List of apps: `src/features/home/components/app-list.tsx`
+- Expense types, and the words that choose them: `src/features/split/lib/categories.ts`
 - Trip maths: `src/features/split/lib/money.ts`
 - Time zone and limits: `src/features/tea/lib/config.ts`
 - Colours: top of `src/app/globals.css`

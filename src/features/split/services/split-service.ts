@@ -1,9 +1,11 @@
 import "server-only";
-import { getOfficeNames } from "@/features/tea/services/tea-service";
+import { getMyName, getOfficeNames } from "@/features/tea/services/tea-service";
 import { readAdmin, requireAdmin } from "@/lib/admin-session";
 import { UserError } from "@/lib/errors";
 import { run, toMap } from "@/lib/redis";
-import { transfersOf } from "../lib/money";
+import { guessCategory, isCategory } from "../lib/categories";
+import { dayFromTime, isDay } from "../lib/format";
+import { splitProblem, totalSpent, transfersOf } from "../lib/money";
 import type { Expense, Payment, Trip, TripAction, TripsState, TripState } from "../types";
 
 const TRIPS = "split:trips"; // trip id -> name
@@ -18,6 +20,11 @@ const MAX_PEOPLE = 100;
 
 const newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
+function checkAmount(amount: unknown) {
+  if (!Number.isInteger(amount) || (amount as number) <= 0) throw new UserError("Type the amount first.");
+  if ((amount as number) > MAX_AMOUNT) throw new UserError("That amount is too big.");
+}
+
 function cleanText(value: unknown, what: string, max: number) {
   const text = String(value ?? "")
     .trim()
@@ -26,6 +33,10 @@ function cleanText(value: unknown, what: string, max: number) {
   if (text.length > max) throw new UserError(`Keep ${what} under ${max} letters.`);
   return text;
 }
+
+/** Expenses saved by the first version have no category, day or exact amounts. */
+type StoredExpense = Omit<Expense, "fixed" | "category" | "day"> &
+  Partial<Pick<Expense, "fixed" | "category" | "day">>;
 
 function toTrip(id: string, name: string, raw: unknown): Trip {
   const fields = [...toMap(raw)];
@@ -37,7 +48,14 @@ function toTrip(id: string, name: string, raw: unknown): Trip {
     id,
     name,
     members: all<Trip["members"][number]>(MEMBER).sort((a, b) => a.name.localeCompare(b.name)),
-    expenses: all<Expense>(EXPENSE).sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1)),
+    expenses: all<StoredExpense>(EXPENSE)
+      .map((e) => ({
+        ...e,
+        fixed: e.fixed ?? {},
+        category: e.category ?? guessCategory(e.title),
+        day: e.day ?? dayFromTime(e.createdAt),
+      }))
+      .sort((a, b) => b.day.localeCompare(a.day) || b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1)),
     payments: all<Payment>(PAYMENT).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
   };
 }
@@ -54,7 +72,7 @@ export async function getTrips(): Promise<TripsState> {
         id,
         name,
         people: trip.members.length,
-        total: trip.expenses.reduce((sum, e) => sum + e.amount, 0),
+        total: totalSpent(trip),
       };
     }),
   };
@@ -79,8 +97,9 @@ async function loadTrip(id: string): Promise<Trip> {
 }
 
 export async function getTrip(id: string): Promise<TripState> {
-  const [trip, admin] = await Promise.all([loadTrip(id), readAdmin()]);
-  return { admin, trip, officeNames: admin ? await getOfficeNames() : [] };
+  const [trip, admin, myName] = await Promise.all([loadTrip(id), readAdmin(), getMyName()]);
+  const me = myName && trip.members.find((m) => m.name.toLowerCase() === myName.toLowerCase());
+  return { admin, trip, me: me ? me.id : null, officeNames: admin ? await getOfficeNames() : [] };
 }
 
 export async function changeTrip(id: string, action: TripAction): Promise<TripState | { deleted: true }> {
@@ -116,26 +135,56 @@ export async function changeTrip(id: string, action: TripAction): Promise<TripSt
       await run([["HDEL", key, MEMBER + String(action.id)]]);
       break;
     }
+    case "renamePerson": {
+      const name = cleanText(action.name, "a name", 20);
+      if (!isMember(action.id)) throw new UserError("They are no longer on the trip.");
+      if (trip.members.some((m) => m.id !== action.id && m.name.toLowerCase() === name.toLowerCase())) {
+        throw new UserError(`${name} is already on the trip.`);
+      }
+      await run([["HSET", key, MEMBER + action.id, JSON.stringify({ name })]]);
+      break;
+    }
+    case "renameTrip":
+      await run([["HSET", TRIPS, id, cleanText(action.name, "a trip name", 40)]]);
+      break;
     case "saveExpense": {
       const title = cleanText(action.title, "what it was for", 40);
-      const { amount, paidBy } = action;
-      if (!Number.isInteger(amount) || amount <= 0) throw new UserError("Type the amount first.");
-      if (amount > MAX_AMOUNT) throw new UserError("That amount is too big.");
+      const { amount, paidBy, day } = action;
+      checkAmount(amount);
       if (!isMember(paidBy)) throw new UserError("Choose who paid.");
+      if (!isDay(day)) throw new UserError("Choose the day.");
+      const category = isCategory(action.category) ? action.category : guessCategory(title);
       const chosen = new Set(Array.isArray(action.sharedBy) ? action.sharedBy : []);
       const sharedBy = trip.members.map((m) => m.id).filter((memberId) => chosen.has(memberId));
-      if (!sharedBy.length) throw new UserError("Choose at least one person to share this.");
+      const fixed: Expense["fixed"] = {};
+      for (const memberId of sharedBy) {
+        const exact = action.fixed?.[memberId];
+        if (exact === undefined) continue;
+        checkAmount(exact);
+        fixed[memberId] = exact;
+      }
+      const problem = splitProblem({ amount, sharedBy, fixed });
+      if (problem) throw new UserError(problem);
       const existing = action.id ? trip.expenses.find((e) => e.id === action.id) : undefined;
       if (action.id && !existing) throw new UserError("This expense was deleted.");
       const createdAt = existing?.createdAt ?? Date.now();
-      await run([
-        [
-          "HSET",
-          key,
-          EXPENSE + (existing?.id ?? newId()),
-          JSON.stringify({ title, amount, paidBy, sharedBy, createdAt }),
-        ],
-      ]);
+      const expense = { title, amount, paidBy, sharedBy, fixed, category, day, createdAt };
+      await run([["HSET", key, EXPENSE + (existing?.id ?? newId()), JSON.stringify(expense)]]);
+      break;
+    }
+    case "addMoney": {
+      const { to, amount } = action;
+      checkAmount(amount);
+      if (amount % 100) throw new UserError("Use whole rupees, like 2000.");
+      if (!isMember(to)) throw new UserError("Choose who got the money.");
+      const from = [...new Set(Array.isArray(action.from) ? action.from : [])].filter(
+        (p) => isMember(p) && p !== to,
+      );
+      if (!from.length) throw new UserError("Tap who gave the money.");
+      const createdAt = Date.now();
+      await run(
+        from.map((p) => ["HSET", key, PAYMENT + newId(), JSON.stringify({ from: p, to, amount, createdAt })]),
+      );
       break;
     }
     case "deleteExpense":

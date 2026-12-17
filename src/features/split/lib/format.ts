@@ -1,14 +1,41 @@
 import type { Expense, Trip } from "../types";
-import { rupees, transfersOf } from "./money";
+import { categoryLabel } from "./categories";
+import { categoryTotals, rupees, totalSpent, totalsOf, transfersOf } from "./money";
 
-const DAY = new Intl.DateTimeFormat("en-IN", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "Asia/Kolkata",
-});
+const TIME_ZONE = "Asia/Kolkata";
 
-export const dayOf = (time: number) => DAY.format(time);
+/** en-CA formats as YYYY-MM-DD. */
+export const dayFromTime = (time: number) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(time);
+
+export const isDay = (value: unknown): value is string =>
+  typeof value === "string" && /^20\d\d-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value));
+
+const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
+/** Thursday, 17 December */
+export const longDay = (day: string) =>
+  new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(asDate(day));
+
+/** 17 Dec */
+export const shortDay = (day: string) =>
+  new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(asDate(day));
+
+export function balanceText(balance: number) {
+  if (balance > 0) return `gets ${rupees(balance)}`;
+  if (balance < 0) return `pays ${rupees(-balance)}`;
+  return "settled";
+}
+
+export const peopleText = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
+
+export const openWhatsApp = (text: string) =>
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 
 export const nameIn = (trip: Trip) => {
   const names = new Map(trip.members.map((m) => [m.id, m.name]));
@@ -22,13 +49,30 @@ export function sharedByText(expense: Expense, trip: Trip) {
   return `${length} of ${trip.members.length} people`;
 }
 
-export function settleUpMessage(trip: Trip, link: string) {
+function settleLines(trip: Trip) {
   const name = nameIn(trip);
   const lines = transfersOf(trip).map((t) => `${name(t.from)} pays ${name(t.to)} ${rupees(t.amount)}`);
+  return lines.length ? lines : ["Everyone is settled up."];
+}
+
+export function settleUpMessage(trip: Trip, link: string) {
+  return [`*${trip.name}*`, "", ...settleLines(trip), "", `See the details: ${link}`].join("\n");
+}
+
+export function summaryMessage(trip: Trip, link: string) {
+  const totals = totalsOf(trip);
   return [
     `*${trip.name}*`,
+    `${rupees(totalSpent(trip))} spent by ${peopleText(trip.members.length)}`,
     "",
-    ...(lines.length ? lines : ["Everyone is settled up."]),
+    "*Where the money went*",
+    ...categoryTotals(trip).map((c) => `${categoryLabel(c.category)}: ${rupees(c.amount)}`),
+    "",
+    "*Each person's share*",
+    ...trip.members.map((m) => `${m.name}: ${rupees(totals.get(m.id)!.share)}`),
+    "",
+    "*Who pays whom*",
+    ...settleLines(trip),
     "",
     `See the details: ${link}`,
   ].join("\n");

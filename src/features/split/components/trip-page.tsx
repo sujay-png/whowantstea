@@ -10,7 +10,8 @@ import { callApi, useLive } from "@/lib/use-live";
 import { cn } from "@/lib/utils";
 import { ExpenseForm } from "../addform/expense-form";
 import { PeopleForm } from "../addform/people-form";
-import { rupees } from "../lib/money";
+import { peopleText } from "../lib/format";
+import { balancesOf, rupees, totalSpent } from "../lib/money";
 import type { TripAction, TripState } from "../types";
 import { ExpenseDetails } from "./expense-details";
 import { ExpenseList } from "./expense-list";
@@ -18,11 +19,14 @@ import { PeopleList } from "./people-list";
 import { SettleUp } from "./settle-up";
 import { SplitLoading } from "./split-loading";
 import { TripHeader } from "./trip-header";
+import { TripSettings } from "./trip-settings";
+import { TripSummary } from "./trip-summary";
 
 const TABS = [
   { id: "expenses", label: "Expenses" },
   { id: "settle", label: "Who pays" },
   { id: "people", label: "People" },
+  { id: "summary", label: "Summary" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -38,8 +42,10 @@ export function TripPage({ id }: { id: string }) {
   if (!state) return <SplitLoading error={error} />;
 
   const { trip, admin } = state;
-  const total = trip.expenses.reduce((sum, e) => sum + e.amount, 0);
   const tab = chosenTab ?? (trip.members.length === 0 ? "people" : "expenses");
+  const started = trip.expenses.length > 0 || trip.payments.length > 0;
+  const me = trip.members.find((m) => m.id === state.me);
+  const myBalance = me ? balancesOf(trip).get(me.id)! : 0;
   const open = trip.expenses.find((e) => e.id === openId) ?? null;
 
   /** For buttons with nowhere of their own to show a problem. */
@@ -62,31 +68,44 @@ export function TripPage({ id }: { id: string }) {
 
   return (
     <main className="flex min-h-dvh flex-col">
-      <TripHeader title={trip.name}>
+      <TripHeader
+        title={trip.name}
+        action={admin && <TripSettings trip={trip} act={act} onDelete={() => setDeletingTrip(true)} />}
+      >
         <p className="mt-2 text-lg">
           {trip.expenses.length === 0 ? (
             "Nothing spent yet"
           ) : (
-            <strong className="font-semibold">{rupees(total)} spent</strong>
+            <strong className="font-semibold">{rupees(totalSpent(trip))} spent</strong>
           )}
-          {trip.members.length > 0 &&
-            ` by ${trip.members.length} ${trip.members.length === 1 ? "person" : "people"}`}
+          {trip.expenses.length > 0 && ` by ${peopleText(trip.members.length)}`}
         </p>
+        {me && started && (
+          <p className="text-lg print:hidden">
+            {me.name},{" "}
+            {myBalance === 0
+              ? "you are settled up."
+              : `you ${myBalance > 0 ? "get" : "pay"} ${rupees(Math.abs(myBalance))} so far.`}
+          </p>
+        )}
       </TripHeader>
 
-      <nav aria-label="Trip" className="sticky top-0 z-10 bg-hill text-hill-foreground">
-        <div className="mx-auto flex w-full max-w-3xl gap-1 px-3 pb-2 sm:px-6">
+      <nav aria-label="Trip" className="sticky top-0 z-10 bg-hill text-hill-foreground print:hidden">
+        <div className="mx-auto flex w-full max-w-3xl gap-0.5 px-2 pb-2 sm:gap-1 sm:px-6">
           {TABS.map(({ id: tabId, label }) => (
             <button
               key={tabId}
               type="button"
               aria-current={tab === tabId ? "page" : undefined}
-              onClick={() => {
+              onClick={(event) => {
                 setTab(tabId);
                 setProblem(null);
+                // Start the new tab at its top, with the tabs still in view.
+                const headerHeight = event.currentTarget.closest("main")!.firstElementChild!.clientHeight;
+                if (window.scrollY > headerHeight) window.scrollTo({ top: headerHeight });
               }}
               className={cn(
-                "h-12 flex-1 cursor-pointer rounded-full text-lg font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-hill-foreground",
+                "h-12 flex-auto cursor-pointer rounded-full text-[0.95rem] min-[370px]:text-base sm:flex-1 sm:text-lg font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-hill-foreground",
                 tab === tabId ? "bg-paper text-hill" : "hover:bg-hill-foreground/10",
               )}
             >
@@ -96,7 +115,7 @@ export function TripPage({ id }: { id: string }) {
         </div>
       </nav>
 
-      <div className="flex grow flex-col bg-paper">
+      <div className="flex grow flex-col bg-paper print:bg-transparent">
         <div className="mx-auto flex w-full max-w-3xl grow flex-col px-5 pt-6 pb-6 sm:px-8">
           {(problem ?? error) && (
             <p
@@ -115,27 +134,19 @@ export function TripPage({ id }: { id: string }) {
               onGoToPeople={() => setTab("people")}
             />
           )}
-          {tab === "settle" && <SettleUp trip={trip} admin={admin} act={attempt} />}
+          {tab === "settle" && <SettleUp trip={trip} admin={admin} act={act} attempt={attempt} />}
           {tab === "people" && (
             <>
               <PeopleList trip={trip} admin={admin} act={act} />
               {admin && <PeopleForm trip={trip} officeNames={state.officeNames} act={act} />}
-              {admin && (
-                <Button
-                  variant="destructive"
-                  className="mt-8 self-center"
-                  onClick={() => setDeletingTrip(true)}
-                >
-                  Delete this trip
-                </Button>
-              )}
             </>
           )}
+          {tab === "summary" && <TripSummary trip={trip} />}
 
           <PageFooter
             admin={admin}
             onAdminChange={refresh}
-            className={cn("mt-auto pt-12", admin && tab === "expenses" && "pb-20")}
+            className={cn("mt-auto pt-12 print:hidden", admin && tab === "expenses" && "pb-20")}
           />
         </div>
       </div>
@@ -143,7 +154,7 @@ export function TripPage({ id }: { id: string }) {
       {admin && tab === "expenses" && trip.members.length > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <Button
-            className="pointer-events-auto h-14 w-full max-w-sm text-lg shadow-[0_0_0_6px_var(--paper)]"
+            className="pointer-events-auto hover:bg-primary h-14 w-full max-w-sm text-lg shadow-[0_0_0_6px_var(--paper)]"
             onClick={() => setAdding(true)}
           >
             <Plus aria-hidden strokeWidth={3} />

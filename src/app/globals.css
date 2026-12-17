@@ -139,3 +139,9 @@
     transition: none !important;
   }
 }
+
+@media print {
+  html {
+    background: #fff;
+  }
+}

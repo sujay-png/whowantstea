@@ -4,9 +4,13 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { CategoryIcon } from "../components/category-icon";
 import { PersonChip } from "../components/person-chip";
-import { parseAmount, rupees } from "../lib/money";
+import { CATEGORIES, guessCategory, type Category } from "../lib/categories";
+import { dayFromTime } from "../lib/format";
+import { parseAmount, rupees, sharesOf, splitProblem } from "../lib/money";
 import type { Expense, Trip, TripAction } from "../types";
+import { PersonSelect, QuickPick, RupeeInput } from "./fields";
 
 const sameGroup = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
@@ -50,9 +54,34 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
   const [saved, setSaved] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const titleInput = useRef<HTMLInputElement>(null);
+  const [pickedCategory, setPickedCategory] = useState<Category | null>(expense?.category ?? null);
+  const [day, setDay] = useState(() => expense?.day ?? dayFromTime(Date.now()));
+  // What was typed for people who pay a different amount, or null while everyone shares equally.
+  const [exact, setExact] = useState<Record<string, string> | null>(() => {
+    const typed = Object.entries(expense?.fixed ?? {}).map(([id, paise]) => [id, String(paise / 100)]);
+    return typed.length ? Object.fromEntries(typed) : null;
+  });
+  const amountInput = useRef<HTMLInputElement>(null);
+  const category = pickedCategory ?? guessCategory(title);
 
   const amount = parseAmount(amountText);
+  const name = (id: string) => trip.members.find((m) => m.id === id)?.name;
+
+  /** The exact amounts typed, and the name of anyone whose amount makes no sense. */
+  const fixed: Record<string, number> = {};
+  let unreadable: string | undefined;
+  for (const id of sharedBy) {
+    const text = exact?.[id]?.trim();
+    if (!text) continue;
+    const paise = parseAmount(text);
+    if (paise) fixed[id] = paise;
+    else unreadable ??= name(id);
+  }
+  const anyFixed = Object.keys(fixed).length > 0;
+  const split = amount ? { amount, sharedBy, fixed } : null;
+  const splitError = unreadable ? `Check the amount for ${unreadable}.` : split && splitProblem(split);
+  const shares = split && !splitError ? sharesOf(split) : null;
+
   const groups = earlierGroups(trip, expense);
   const quickPicks = [
     { label: "Everyone", ids: everyone },
@@ -67,6 +96,13 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
         ? `all ${everyone.length}`
         : `${sharedBy.length} of ${everyone.length}`;
     if (!amount) return `Shared by ${who} people.`;
+    if (splitError) return splitError;
+    if (anyFixed) {
+      const equal = sharedBy.filter((id) => fixed[id] === undefined);
+      if (equal.length === 0) return "The whole bill is given out.";
+      const each = rupees(shares!.get(equal[equal.length - 1])!);
+      return `${equal.length === 1 ? `${name(equal[0])} pays` : `The other ${equal.length} pay`} ${each}${equal.length === 1 ? "" : " each"}.`;
+    }
     const each = rupees(Math.round(amount / sharedBy.length));
     return sharedBy.length === 1
       ? `1 person takes the whole ${each}.`
@@ -76,12 +112,23 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
   async function save(addAnother: boolean) {
     if (saving) return;
     setSaved(null);
-    if (!title.trim()) return setError("Type what it was for.");
     if (!amount) return setError("Type the amount in rupees, like 1250.");
+    if (!title.trim()) return setError("Type what it was for.");
     if (!paidBy) return setError("Choose who paid.");
-    if (sharedBy.length === 0) return setError("Tap at least one person to share this.");
+    if (!day) return setError("Choose the day.");
+    if (splitError) return setError(splitError);
     setSaving(true);
-    const problem = await act({ type: "saveExpense", id: expense?.id, title, amount, paidBy, sharedBy });
+    const problem = await act({
+      type: "saveExpense",
+      id: expense?.id,
+      title,
+      amount,
+      paidBy,
+      sharedBy,
+      fixed,
+      category,
+      day,
+    });
     setSaving(false);
     setError(problem);
     if (problem) return;
@@ -90,7 +137,9 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
     setTitle("");
     setAmountText("");
     setSharedBy(everyone);
-    titleInput.current?.focus();
+    setPickedCategory(null);
+    setExact(null);
+    amountInput.current?.focus();
   }
 
   async function remove() {
@@ -116,11 +165,39 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
         {saved ?? "Who paid, and who shares the cost?"}
       </DialogDescription>
 
-      <label htmlFor="title" className="mt-5 mb-2 block text-lg font-semibold">
-        What was it for?
+      <label htmlFor="amount" className="mt-5 mb-2 block text-lg font-semibold">
+        How much?
       </label>
+      <RupeeInput
+        big
+        ref={amountInput}
+        id="amount"
+        value={amountText}
+        onChange={(e) => setAmountText(e.target.value)}
+        placeholder="0"
+      />
+
+      <div className="mt-5 mb-2 flex items-center justify-between gap-3">
+        <label htmlFor="title" className="text-lg font-semibold">
+          What was it for?
+        </label>
+        <span className="relative flex h-9 items-center gap-1.5 rounded-full bg-hill pl-3 text-hill-foreground focus-within:ring-3 focus-within:ring-ring/40">
+          <CategoryIcon category={category} className="size-4 shrink-0" />
+          <select
+            aria-label="Type of expense"
+            value={category}
+            onChange={(e) => setPickedCategory(e.target.value as Category)}
+            className="h-full cursor-pointer rounded-full bg-transparent pr-2 font-semibold outline-none [&>option]:text-foreground"
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
       <Input
-        ref={titleInput}
         id="title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -130,44 +207,23 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
       />
 
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="amount" className="mb-2 block text-lg font-semibold">
-            Amount
-          </label>
-          <div className="relative">
-            <span aria-hidden className="absolute inset-y-0 left-5 grid place-items-center text-lg">
-              ₹
-            </span>
-            <Input
-              id="amount"
-              inputMode="decimal"
-              className="pl-9 tabular-nums"
-              value={amountText}
-              onChange={(e) => setAmountText(e.target.value)}
-              autoComplete="off"
-              placeholder="0"
-            />
-          </div>
-        </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="paid-by" className="mb-2 block text-lg font-semibold">
             Who paid?
           </label>
-          <select
-            id="paid-by"
-            value={paidBy}
-            onChange={(e) => setPaidBy(e.target.value)}
-            className="h-12 w-full cursor-pointer rounded-full border-2 border-input bg-card px-4 text-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-          >
-            <option value="" disabled>
-              Choose
-            </option>
-            {trip.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
+          <PersonSelect id="paid-by" members={trip.members} value={paidBy} onChange={setPaidBy} />
+        </div>
+        <div className="min-w-0">
+          <label htmlFor="day" className="mb-2 block text-lg font-semibold">
+            When?
+          </label>
+          <Input
+            id="day"
+            type="date"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            className="appearance-none px-3.5 text-base min-[370px]:px-4 min-[370px]:text-lg"
+          />
         </div>
       </div>
 
@@ -176,17 +232,15 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
         <p className="text-muted-foreground">Tap a name to leave them out or put them back.</p>
         <div className="mt-1 flex flex-wrap gap-x-5">
           {quickPicks.map(({ label, ids }) => (
-            <button
+            <QuickPick
               key={label}
-              type="button"
               onClick={() => {
                 setSharedBy(ids);
                 setError(null);
               }}
-              className="min-h-11 cursor-pointer rounded-lg font-semibold underline decoration-primary/35 decoration-2 underline-offset-4 outline-none hover:decoration-primary focus-visible:ring-3 focus-visible:ring-ring"
             >
               {label}
-            </button>
+            </QuickPick>
           ))}
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -202,6 +256,35 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
             />
           ))}
         </div>
+
+        {sharedBy.length > 1 && (
+          <QuickPick className="mt-2" onClick={() => setExact((now) => (now ? null : {}))}>
+            {exact ? "Share it equally instead" : "Someone pays a different amount"}
+          </QuickPick>
+        )}
+        {exact && (
+          <div className="mt-1">
+            <p className="text-muted-foreground">
+              Type only the amounts that are different. The others share what is left.
+            </p>
+            <ul className="mt-2 divide-y divide-primary/15">
+              {sharedBy.map((id) => (
+                <li key={id} className="flex items-center justify-between gap-4 py-1.5">
+                  <label htmlFor={`exact-${id}`} className="min-w-0 text-lg break-words">
+                    {name(id)}
+                  </label>
+                  <RupeeInput
+                    id={`exact-${id}`}
+                    className="w-36 shrink-0"
+                    value={exact[id] ?? ""}
+                    onChange={(e) => setExact((now) => ({ ...now, [id]: e.target.value }))}
+                    placeholder={shares ? String(shares.get(id)! / 100) : "0"}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </fieldset>
 
       {expense && (
@@ -252,7 +335,7 @@ function Fields({ trip, expense, onClose, act }: Omit<Props, "open">) {
             </Button>
           )}
           <Button type="submit" className="flex-1 px-3" aria-disabled={saving}>
-            Save
+            {saving ? "Saving" : "Save"}
           </Button>
         </div>
       </div>

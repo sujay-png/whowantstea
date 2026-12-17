@@ -4,14 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { balancesOf, rupees, sharesOf, totalsOf } from "../lib/money";
-import { nameIn } from "../lib/format";
+import { NameForm } from "../addform/name-form";
+import { balanceText, nameIn } from "../lib/format";
 import type { Member, Trip, TripAction } from "../types";
-
-function balanceText(balance: number) {
-  if (balance > 0) return `gets ${rupees(balance)}`;
-  if (balance < 0) return `pays ${rupees(-balance)}`;
-  return "settled";
-}
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -57,7 +52,7 @@ export function PeopleList({
               className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-xl py-2 text-left outline-none hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring"
             >
               <span className="min-w-0 text-xl font-semibold break-words">{m.name}</span>
-              {trip.expenses.length > 0 && (
+              {(trip.expenses.length > 0 || trip.payments.length > 0) && (
                 <span className="shrink-0 text-lg tabular-nums">{balanceText(balances.get(m.id)!)}</span>
               )}
             </button>
@@ -107,9 +102,18 @@ export function PeopleList({
               </p>
             )}
             {admin && (
+              <NameForm
+                key={person.id}
+                label="Change name"
+                name={person.name}
+                maxLength={20}
+                onSave={(next) => act({ type: "renamePerson", id: person.id, name: next })}
+              />
+            )}
+            {admin && (
               <Button
                 variant="destructive"
-                className="mt-4 w-full"
+                className="mt-3 w-full"
                 onClick={async () => {
                   const failed = await act({ type: "removePerson", id: person.id });
                   if (failed) setProblem(failed);

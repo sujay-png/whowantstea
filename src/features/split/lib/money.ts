@@ -1,4 +1,5 @@
 import type { Expense, Transfer, Trip } from "../types";
+import type { Category } from "./categories";
 
 /** "1,250" or "99.50" to paise, or null when it isn't an amount. */
 export function parseAmount(text: string): number | null {
@@ -18,11 +19,34 @@ export function rupees(paise: number) {
   }).format(paise / 100);
 }
 
-/** Equal shares that add up to exactly the amount: spare paise go to the first few people. */
-export function sharesOf({ amount, sharedBy }: Pick<Expense, "amount" | "sharedBy">): Map<string, number> {
-  const base = Math.floor(amount / sharedBy.length);
-  const spare = amount % sharedBy.length;
-  return new Map(sharedBy.map((id, i) => [id, base + (i < spare ? 1 : 0)]));
+type Split = Pick<Expense, "amount" | "sharedBy" | "fixed">;
+
+/** What is left for the people who share equally, after the exact amounts. */
+function equalPart({ amount, sharedBy, fixed }: Split) {
+  const typed = sharedBy.reduce((sum, id) => sum + (fixed[id] ?? 0), 0);
+  return { left: amount - typed, people: sharedBy.filter((id) => fixed[id] === undefined) };
+}
+
+/** Why this bill can't be divided as asked, or null when it can. */
+export function splitProblem(split: Split): string | null {
+  if (split.sharedBy.length === 0) return "Tap at least one person to share this.";
+  const { left, people } = equalPart(split);
+  if (left < 0) return `The amounts you typed are ${rupees(-left)} more than the bill.`;
+  if (people.length === 0) return left > 0 ? `${rupees(left)} of the bill isn't given to anyone yet.` : null;
+  if (left < people.length && people.length < split.sharedBy.length) {
+    return "Nothing is left for the others. Leave them out, or lower an amount.";
+  }
+  return null;
+}
+
+/** Shares that add up to exactly the amount: spare paise go to the first few people. */
+export function sharesOf(split: Split): Map<string, number> {
+  const { left, people } = equalPart(split);
+  const base = Math.floor(left / people.length);
+  const spare = left % people.length;
+  return new Map(
+    split.sharedBy.map((id) => [id, split.fixed[id] ?? base + (people.indexOf(id) < spare ? 1 : 0)]),
+  );
 }
 
 export type Totals = { paid: number; share: number };
@@ -99,4 +123,22 @@ export function transfersOf(trip: Trip): Transfer[] {
     });
     if (fits) return plan; // always true by the time every payment is an earlier one
   }
+}
+
+export const totalSpent = (trip: Trip) => trip.expenses.reduce((sum, e) => sum + e.amount, 0);
+
+/** Spending per category, biggest first. */
+export function categoryTotals(trip: Trip) {
+  const totals = new Map<Category, number>();
+  for (const { category, amount } of trip.expenses)
+    totals.set(category, (totals.get(category) ?? 0) + amount);
+  return [...totals].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount);
+}
+
+/** Money handed over minus money received, outside of expenses. */
+export function givenBy(trip: Trip, id: string) {
+  return trip.payments.reduce(
+    (sum, p) => sum + (p.from === id ? p.amount : 0) - (p.to === id ? p.amount : 0),
+    0,
+  );
 }
